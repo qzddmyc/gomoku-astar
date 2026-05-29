@@ -1,0 +1,21 @@
+# Python cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# IDE / OS
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Ignore generated outputs but keep folder shells
+data/records/*
+!data/records/.gitkeep
+
+tmp/
+
+# Ignore original requirement folder
+requirement/
+
+# Delivery folder for reports
+deliverables/
