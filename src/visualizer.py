@@ -22,6 +22,11 @@ import matplotlib.font_manager as fm
 import numpy as np
 
 from astar import SearchNode
+from font_config import (
+    MATPLOTLIB_CJK_FONT_FAMILIES,
+    configure_matplotlib_fonts,
+    get_matplotlib_font_path,
+)
 
 # 最多展示的层数
 DISPLAY_DEPTH = 3
@@ -30,23 +35,14 @@ MAX_BRANCH = 5
 
 RECORDS_DIR = os.path.join(os.path.dirname(__file__), "..", "data", "records")
 
-# ── 中文字体检测 ──────────────────────────────────────────────────────────────
-def _get_cjk_font() -> str | None:
-    """尝试找一个系统内可用的中文字体路径，返回 None 则使用 matplotlib 默认。"""
-    candidates = ["Microsoft YaHei", "SimHei", "WenQuanYi Micro Hei",
-                  "Noto Sans CJK SC", "PingFang SC", "Heiti SC"]
-    for name in candidates:
-        found = fm.findfont(fm.FontProperties(family=name), fallback_to_default=False)
-        if found and "DejaVu" not in found:
-            return found
-    return None
-
-_CJK_FONT = _get_cjk_font()
+# ── 中文字体配置（项目级统一策略）──────────────────────────────────────────────
+configure_matplotlib_fonts()
+_CJK_FONT = get_matplotlib_font_path()
 
 def _font_prop(size: int = 9) -> fm.FontProperties:
     if _CJK_FONT:
         return fm.FontProperties(fname=_CJK_FONT, size=size)
-    return fm.FontProperties(size=size)
+    return fm.FontProperties(family=list(MATPLOTLIB_CJK_FONT_FAMILIES), size=size)
 
 
 def draw_tree(

@@ -12,6 +12,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from board import Board, BLACK, WHITE, EMPTY, BOARD_SIZE
 from game import GameController
 from ai_player import AIPlayer, TIME_PRESETS
+from font_config import get_pygame_font
 from visualizer import save_tree
 
 # ── 颜色 ──────────────────────────────────────────────────────────────────────
@@ -93,6 +94,7 @@ class GomokuApp:
         self._status_msg = "黑方先手（你）"
         self._ai_thinking = False
         self._win_cells: Set[Tuple[int, int]] = set()
+        self._update_button_states()
 
     # ── 初始化 ────────────────────────────────────────────────────────────────
 
@@ -107,15 +109,23 @@ class GomokuApp:
         bh = 34
         half = (bw - 6) // 2
 
-        # y 起点：让按钮组从面板中部开始，避免与信息文字重叠
+        self._panel_btn_x = px
+        self._panel_btn_w = bw
+        self._panel_btn_h = bh
+        self._panel_btn_half = half
+        self._action_row_gap = 44
+        self._time_btn_gap = 8
+        self._time_section_offset = 251
+        self._section_label_gap = 8
+
         y0 = 240
 
-        self.btn_undo  = Button(pygame.Rect(px,           y0,       half, bh), "悔棋")
-        self.btn_reset = Button(pygame.Rect(px+half+6,    y0,       half, bh), "重置")
-        self.btn_json  = Button(pygame.Rect(px,           y0+44,    bw,   bh), "保存对局 (JSON)")
-        self.btn_csv   = Button(pygame.Rect(px,           y0+88,    bw,   bh), "保存对局 (CSV)")
-        self.btn_tree  = Button(pygame.Rect(px,           y0+132,   bw,   bh), "保存搜索树图")
-        self.btn_quit  = Button(pygame.Rect(px,           y0+176,   bw,   bh), "退出", danger=True)
+        self.btn_undo  = Button(pygame.Rect(px,        y0,      half, bh), "悔棋")
+        self.btn_reset = Button(pygame.Rect(px+half+6, y0,      half, bh), "重置")
+        self.btn_json  = Button(pygame.Rect(px,        y0+self._action_row_gap,           bw,   bh), "保存对局 (JSON)")
+        self.btn_csv   = Button(pygame.Rect(px,        y0+self._action_row_gap * 2,       bw,   bh), "保存对局 (CSV)")
+        self.btn_tree  = Button(pygame.Rect(px,        y0+self._action_row_gap * 3,       bw,   bh), "保存搜索树图")
+        self.btn_quit  = Button(pygame.Rect(px,        y0+self._action_row_gap * 4,       bw,   bh), "退出", danger=True)
 
         # 思考时间档位
         self.time_buttons: List[Button] = []
@@ -128,17 +138,32 @@ class GomokuApp:
             b.active = (t == self.ai.time_limit)
             self.time_buttons.append(b)
 
+    def _layout_buttons(self, y0: int) -> None:
+        px = self._panel_btn_x
+        bw = self._panel_btn_w
+        bh = self._panel_btn_h
+        half = self._panel_btn_half
+
+        self.btn_undo.rect = pygame.Rect(px,        y0,      half, bh)
+        self.btn_reset.rect = pygame.Rect(px+half+6, y0,      half, bh)
+        self.btn_json.rect  = pygame.Rect(px,        y0+self._action_row_gap,           bw,   bh)
+        self.btn_csv.rect   = pygame.Rect(px,        y0+self._action_row_gap * 2,       bw,   bh)
+        self.btn_tree.rect  = pygame.Rect(px,        y0+self._action_row_gap * 3,       bw,   bh)
+        self.btn_quit.rect  = pygame.Rect(px,        y0+self._action_row_gap * 4,       bw,   bh)
+
+        ty = y0 + self._time_section_offset
+        for i, tb in enumerate(self.time_buttons):
+            row, col = i // 2, i % 2
+            bx = px + col * (half + 6)
+            by = ty + row * (bh + self._time_btn_gap)
+            tb.rect = pygame.Rect(bx, by, half, bh)
+
+    def _update_button_states(self) -> None:
+        self.btn_undo.disabled = (self.ctrl.board.move_count == 0) or self.ctrl.game_over
+
     @staticmethod
     def _load_font(size: int) -> pygame.font.Font:
-        for name in ("microsoftyahei", "simhei", "heiti",
-                     "notosanscjksc", "pingfangsc"):
-            path = pygame.font.match_font(name)
-            if path:
-                try:
-                    return pygame.font.Font(path, size)
-                except Exception:
-                    pass
-        return pygame.font.Font(None, size)
+        return get_pygame_font(size)
 
     # ── 主循环 ────────────────────────────────────────────────────────────────
 
@@ -309,6 +334,7 @@ class GomokuApp:
     def _draw_panel(self) -> None:
         pygame.draw.rect(self.screen, C_PANEL,
                          pygame.Rect(BOARD_PX, 0, PANEL_W, WIN_H))
+        self._update_button_states()
 
         x = BOARD_PX + 14
         y = 14
@@ -347,16 +373,18 @@ class GomokuApp:
         y += s.get_height() + 8
         sep()
 
-        txt("── 操作 ──", color=C_TEXT_DIM)
-        y = 240   # 与 _build_buttons 中 y0 对齐
+        op_lbl = self.font_sm.render("── 操作 ──", True, C_TEXT_DIM)
+        self.screen.blit(op_lbl, (x, y))
+        action_y0 = y + op_lbl.get_height() + self._section_label_gap
+        self._layout_buttons(action_y0)
         mp = pygame.mouse.get_pos()
         for b in [self.btn_undo, self.btn_reset, self.btn_json,
                   self.btn_csv, self.btn_tree, self.btn_quit]:
             b.draw(self.screen, self.font_sm, b.is_hit(mp))
 
-        y = 240 + 225   # y0 + 241 - 16（标签行）
-        lbl = self.font_sm.render("── AI 思考时间 ──", True, C_TEXT_DIM)
-        self.screen.blit(lbl, (x, y))
+        time_lbl = self.font_sm.render("── AI 思考时间 ──", True, C_TEXT_DIM)
+        y = action_y0 + self._time_section_offset - time_lbl.get_height() - self._section_label_gap
+        self.screen.blit(time_lbl, (x, y))
         for tb in self.time_buttons:
             tb.draw(self.screen, self.font_sm, tb.is_hit(mp))
 
