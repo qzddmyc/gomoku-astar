@@ -98,7 +98,7 @@ class Board:
                             nr, nc = r + dr, c + dc
                             if self.is_valid(nr, nc) and self.is_empty(nr, nc):
                                 candidates.add((nr, nc))
-        return list(candidates)
+        return sorted(candidates)
 
     def to_tuple(self) -> tuple:
         """棋盘状态的哈希标识，用于置换表。"""

@@ -126,6 +126,47 @@ class TestAStarPlayer:
         b2.place(*move, WHITE)
         assert b2.check_win(*move)
 
+    def test_blocks_related_open_three_threat(self):
+        """对手活三时，应在威胁相关点防守，而非无关候选点。"""
+        b = Board()
+        moves = [
+            (7, 7, BLACK), (8, 6, WHITE),
+            (8, 8, BLACK), (9, 9, WHITE),
+            (6, 8, BLACK), (7, 8, WHITE),
+            (6, 6, BLACK), (6, 7, WHITE),
+            (5, 5, BLACK), (4, 4, WHITE),
+            (5, 7, BLACK), (4, 6, WHITE),
+            (7, 5, BLACK),
+        ]
+        for r, c, p in moves:
+            b.place(r, c, p)
+
+        ai = AStarPlayer(WHITE, time_limit=2.0)
+        move = ai.best_move(b)
+
+        # 黑方在 8,4-7,5-6,6-5,7-4,8 方向存在强威胁，AI 应堵端点之一。
+        assert move in {(4, 8), (8, 4)}
+
+    def test_open_three_detection_excludes_half_open_three(self):
+        """_XXXO / OXXX_ 不应被识别为活三。"""
+        ai = AStarPlayer(WHITE, time_limit=2.0)
+
+        # 构造 _XXX_（应识别为活三）
+        b_open = Board()
+        b_open.place(7, 6, BLACK)
+        b_open.place(7, 8, BLACK)
+        b_open.place(7, 7, BLACK)
+        assert ai._creates_open_three(b_open, 7, 7, BLACK)
+
+        # 构造 OXXXO（不应识别为活三）
+        b_half = Board()
+        b_half.place(7, 5, WHITE)
+        b_half.place(7, 9, WHITE)
+        b_half.place(7, 6, BLACK)
+        b_half.place(7, 8, BLACK)
+        b_half.place(7, 7, BLACK)
+        assert not ai._creates_open_three(b_half, 7, 7, BLACK)
+
 
 # ── GameController 测试 ───────────────────────────────────────────────────────
 

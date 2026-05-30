@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from typing import List, Optional, Tuple
 
 from board import Board
-from heuristic import evaluate, SCORE_FIVE, SCORE_OPEN_FOUR
+from heuristic import evaluate, SCORE_FIVE
 
 DEFAULT_TIME_LIMIT = 2.0
 MAX_DEPTH = 5
@@ -158,35 +158,75 @@ class AStarPlayer:
         return best
 
     def _immediate_threat(self, board):
-        from heuristic import SCORE_OPEN_THREE
         opponent = 3 - self.player
+        candidates = board.get_candidates()
+
         # 1. 一步五连
         for p in (self.player, opponent):
-            for move in board.get_candidates():
+            for move in candidates:
                 r, c = move
                 board.place(r, c, p)
                 win = board.check_win(r, c)
                 board.undo()
                 if win:
                     return move
-        # 2. 活四 / 冲四
+
+        # 2. 活四 / 冲四：优先处理一步可形成四连威胁的点
         for p in (self.player, opponent):
-            for move in board.get_candidates():
+            for move in candidates:
                 r, c = move
                 board.place(r, c, p)
-                sc = evaluate(board, p)
+                is_four_threat = self._creates_four_threat(board, r, c, p)
                 board.undo()
-                if sc >= SCORE_OPEN_FOUR:
+                if is_four_threat:
                     return move
-        # 3. 活三（仅对对手）—— 己方活三留给搜索决定是否追攻
-        for move in board.get_candidates():
+
+        # 3. 活三（仅对对手）：必须是与该落点直接相关的活三，避免整盘分误判
+        for move in candidates:
             r, c = move
             board.place(r, c, opponent)
-            sc = evaluate(board, opponent)
+            is_open_three = self._creates_open_three(board, r, c, opponent)
             board.undo()
-            if sc >= SCORE_OPEN_THREE:
+            if is_open_three:
                 return move
         return None
+
+    @staticmethod
+    def _line_stats(board: Board, row: int, col: int, player: int,
+                    dr: int, dc: int) -> Tuple[int, int]:
+        """统计经过 (row,col) 的连续长度与开放端数。"""
+        length = 1
+
+        r, c = row + dr, col + dc
+        while board.is_valid(r, c) and board.grid[r][c] == player:
+            length += 1
+            r += dr
+            c += dc
+        right_open = board.is_valid(r, c) and board.grid[r][c] == 0
+
+        r, c = row - dr, col - dc
+        while board.is_valid(r, c) and board.grid[r][c] == player:
+            length += 1
+            r -= dr
+            c -= dc
+        left_open = board.is_valid(r, c) and board.grid[r][c] == 0
+
+        open_ends = int(left_open) + int(right_open)
+        return length, open_ends
+
+    def _creates_four_threat(self, board: Board, row: int, col: int, player: int) -> bool:
+        for dr, dc in ((0, 1), (1, 0), (1, 1), (1, -1)):
+            length, open_ends = self._line_stats(board, row, col, player, dr, dc)
+            if length >= 4 and open_ends >= 1:
+                return True
+        return False
+
+    def _creates_open_three(self, board: Board, row: int, col: int, player: int) -> bool:
+        for dr, dc in ((0, 1), (1, 0), (1, 1), (1, -1)):
+            length, open_ends = self._line_stats(board, row, col, player, dr, dc)
+            if length == 3 and open_ends == 2:
+                return True
+        return False
 
     def _sorted_candidates(self, board, player):
         opponent = 3 - player
