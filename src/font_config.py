@@ -92,13 +92,20 @@ def _first_existing_path(paths: Iterable[Path]) -> Optional[str]:
     return None
 
 
-def _pygame_font_candidates() -> Iterable[Path]:
+def _safe_match_font(name: str) -> Optional[str]:
     import pygame
 
+    try:
+        return pygame.font.match_font(name)
+    except Exception:
+        return None
+
+
+def _pygame_font_candidates() -> Iterable[Path]:
     matched: list[Path] = []
     seen: set[str] = set()
     for name in PYGAME_CJK_FONT_NAMES:
-        found = pygame.font.match_font(name)
+        found = _safe_match_font(name)
         if found and found not in seen:
             matched.append(Path(found))
             seen.add(found)

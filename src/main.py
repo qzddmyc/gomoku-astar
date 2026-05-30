@@ -48,11 +48,13 @@ PIECE_R     = int(CELL * 0.43)
 
 class Button:
     def __init__(self, rect: pygame.Rect, label: str,
-                 active: bool = False, danger: bool = False) -> None:
+                 active: bool = False, danger: bool = False,
+                 text_y_offset: int = 0) -> None:
         self.rect = rect
         self.label = label
         self.active = active
         self.danger = danger
+        self.text_y_offset = text_y_offset
         self.disabled = False   # 禁用状态
 
     def draw(self, surface: pygame.Surface, font: pygame.font.Font,
@@ -71,7 +73,12 @@ class Button:
             text_color = C_TEXT
         pygame.draw.rect(surface, color, self.rect, border_radius=7)
         txt = font.render(self.label, True, text_color)
-        surface.blit(txt, txt.get_rect(center=self.rect.center))
+        txt_rect = txt.get_rect(center=self.rect.center)
+        bbox = txt.get_bounding_rect()
+        txt_rect.x += (txt.get_width() - bbox.width) // 2 - bbox.x
+        txt_rect.y += (txt.get_height() - bbox.height) // 2 - bbox.y
+        txt_rect.y += self.text_y_offset
+        surface.blit(txt, txt_rect)
 
     def is_hit(self, pos: Tuple[int, int]) -> bool:
         return (not self.disabled) and self.rect.collidepoint(pos)
@@ -117,13 +124,14 @@ class GomokuApp:
         self._time_btn_gap = 8
         self._time_section_offset = 251
         self._section_label_gap = 8
+        self._save_btn_text_offset_y = 2
 
         y0 = 240
 
         self.btn_undo  = Button(pygame.Rect(px,        y0,      half, bh), "悔棋")
         self.btn_reset = Button(pygame.Rect(px+half+6, y0,      half, bh), "重置")
-        self.btn_json  = Button(pygame.Rect(px,        y0+self._action_row_gap,           bw,   bh), "保存对局 (JSON)")
-        self.btn_csv   = Button(pygame.Rect(px,        y0+self._action_row_gap * 2,       bw,   bh), "保存对局 (CSV)")
+        self.btn_json  = Button(pygame.Rect(px,        y0+self._action_row_gap,           bw,   bh), "保存对局 (JSON)", text_y_offset=self._save_btn_text_offset_y)
+        self.btn_csv   = Button(pygame.Rect(px,        y0+self._action_row_gap * 2,       bw,   bh), "保存对局 (CSV)", text_y_offset=self._save_btn_text_offset_y)
         self.btn_tree  = Button(pygame.Rect(px,        y0+self._action_row_gap * 3,       bw,   bh), "保存搜索树图")
         self.btn_quit  = Button(pygame.Rect(px,        y0+self._action_row_gap * 4,       bw,   bh), "退出", danger=True)
 
